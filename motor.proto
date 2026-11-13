@@ -34,4 +34,9 @@ message MotorCommand {
 
 	/// An angle to go to. Useful in IK.
 	float angle = 3;
+
+	// Optional motion limits for position commands. Omitted fields use firmware defaults.
+	// Electrical RPM and electrical RPM/s; wire values have resolution 10.
+	optional float speed_erpm = 4;
+	optional float acceleration_erpm_per_second = 5;
 }

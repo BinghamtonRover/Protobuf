@@ -1,4 +1,4 @@
-// Version: 1.4
+// Version: 1.6
 
 syntax = "proto3";
 import "version.proto";
@@ -6,22 +6,24 @@ import "utils.proto";
 import "motor.proto";
 import "geometry.proto";
 
-enum MotorErrorCode {
-	NO_FAULT = 0;
-	OVER_TEMP = 1;
-	OVER_CURRENT = 2;
-	OVER_VOLTAGE = 3;
-	UNDER_VOLTAGE = 4;
-	ENCODER_FAULT = 5;
-	MOSFET_OVER_TEMP = 6;
-	UNKNOWN_ERROR = 7;
-}
+
 
 message ArmMotorData {
+	enum ErrorCode {
+		NO_FAULT = 0;
+		OVER_TEMP = 1;
+		OVER_CURRENT = 2;
+		OVER_VOLTAGE = 3;
+		UNDER_VOLTAGE = 4;
+		ENCODER_FAULT = 5;
+		MOSFET_OVER_TEMP = 6;
+		UNKNOWN_ERROR = 7;
+	}
+
 	float speed = 1;
 	float current = 2;
 	int32 temperature = 3;
-	MotorErrorCode error = 4;
+	ErrorCode error = 4;
 	int32 position = 5;
 }
 
@@ -107,6 +109,10 @@ message WristCommand {
 }
 
 message ArmCommand {
+    // Hold selected motor groups without stopping unrelated axes.
+    // Bit N selects CAN motor ID N (IDs 2..8); either member selects its whole coupled pair.
+    uint32 hold_motor_mask = 25;
+
 	// General commands for arm
 	bool stop = 1;
 	bool calibrate = 2;
