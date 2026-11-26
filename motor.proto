@@ -34,4 +34,19 @@ message MotorCommand {
 
 	/// An angle to go to. Useful in IK.
 	float angle = 3;
+
+    // Streamed output-shaft or virtual wrist-joint rate in radians/second.
+    // The arm firmware integrates this into CAN mode-6 position targets.
+    // Presence is required, including an explicit zero on release: controlled stop, then position hold.
+    // Do not combine with angle, move_radians, or move_steps; the current manual arm rejects those commands.
+    // Refresh within 250 ms; loss of fresh motor feedback also pauses motion.
+    // Rate, acceleration and mechanical travel limits are per-axis firmware/Dashboard settings,
+    // not protocol constants. Wrist/gripper have no mechanical travel limits in the current firmware.
+    // Speed/acceleration caps below remain in ERPM and ERPM/s, not radians/second.
+    optional float velocity_radians_per_second = 6;
+
+	// Optional CAN position-profile caps, also used for streamed-rate commands. Omitted fields use firmware defaults.
+	// Electrical RPM and electrical RPM/s; wire values have resolution 10.
+	optional float speed_erpm = 4;
+	optional float acceleration_erpm_per_second = 5;
 }

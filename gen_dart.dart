@@ -18,12 +18,12 @@ Future<bool> hasProtocPlugin() async {
   const command = "dart";
   const args = ["pub", "global", "list"];
   final result = await Process.run(command, args);
-  return result.stdout.contains("protoc_plugin");
+  return result.stdout.contains("protoc_plugin 25.0.0");
 }
 
 Future<void> installDartPlugin() async {
   const command = "dart";
-  const args = ["pub", "global", "activate", "protoc_plugin"];
+  const args = ["pub", "global", "activate", "protoc_plugin", "25.0.0"];
   final result = await Process.run(command, args);
   if (result.exitCode != 0) {
     print("\nError: Could not install protoc_plugin from Pub");
