@@ -1,4 +1,4 @@
-// Version: 1.6
+// Version: 1.10
 
 syntax = "proto3";
 import "version.proto";
@@ -20,11 +20,25 @@ message ArmMotorData {
 		UNKNOWN_ERROR = 7;
 	}
 
+	// Motor speed in electrical RPM (ERPM).
 	float speed = 1;
+	// Motor current in amperes.
 	float current = 2;
 	int32 temperature = 3;
 	ErrorCode error = 4;
+	// Position in tenths of an output-shaft degree. Firmware unwraps the signed
+	// CAN feedback counter for the extended-travel wrist and gripper motors.
 	int32 position = 5;
+
+    // Last CAN command submitted by Teensy, decoded from its actual frame bytes.
+    // This is not an acknowledgement from the motor. Angle/acceleration are absent in speed mode.
+    optional float command_angle_degrees = 6;
+    optional uint32 command_mode = 7;
+    optional float command_speed_erpm = 8;
+    optional float command_acceleration_erpm_per_second = 9;
+    optional uint32 command_counter = 10;
+    optional uint32 feedback_age_ms = 11;
+    optional BoolState command_accepted_by_can = 12;
 }
 
 message JointAngleData {
@@ -42,7 +56,7 @@ message JointAngleData {
 }
 
 message WristData {
-	// Virtual joint state (what the subsystem thinks pitch/roll are).
+	// Measured differential wrist joint angles in radians; roll here is wrist roll, not forearm roll.
 	float pitch_angle = 1;
 	float roll_angle = 2;
 
@@ -85,7 +99,8 @@ message ArmData {
 
 	BoolState using_ik = 16;
 
-	// CubeMars direct-drive telemetry for the new arm motor implementation.
+	// CubeMars raw motor telemetry, including the actual last CAN target and feedback age.
+	// Current IDs: base=2, Bar=3, Lever=4, forearm roll=7, wrist A/B=5/6, gripper=8.
 	ArmMotorData base_motor = 19;
 	ArmMotorData shoulder_motor = 20;
 	ArmMotorData elbow_motor = 21;
@@ -96,12 +111,15 @@ message ArmData {
 }
 
 message WristCommand {
-	// General commands for wrist
+	// Controlled stop and position hold for both wrist motors only.
 	bool stop = 1;
 	bool calibrate = 2;
 
-	// Virtual joints (preferred): command the coupled wrist DOFs.
-	// Firmware may execute one axis at a time for mechanical safety.
+	// Stream virtual joint rates using MotorCommand.velocity_radians_per_second.
+	// Both axes may run together. Firmware mixes pitch/roll into motors A and B,
+	// scales them together, and requires fresh feedback from both motors.
+	// Default mixing: A = pitch + roll, B = pitch - roll; signs/ratios are in motors.h.
+	// Send explicit zero rates on release for controlled braking and position hold.
 	MotorCommand pitch = 3;
 	MotorCommand roll  = 4;
 
@@ -110,17 +128,21 @@ message WristCommand {
 
 message ArmCommand {
     // Hold selected motor groups without stopping unrelated axes.
-    // Bit N selects CAN motor ID N (IDs 2..8); either member selects its whole coupled pair.
+    // Bit N selects CAN motor ID N (IDs 2..8). Bits 5 or 6 hold the whole wrist pair.
+    // IDs 2/3/4/7/8 hold their individual motor; Bar/Lever separation limits still apply.
     uint32 hold_motor_mask = 25;
 
-	// General commands for arm
+	// Controlled stop and position hold for all enabled motors.
 	bool stop = 1;
 	bool calibrate = 2;
 
-	// Move individual motors
+	// Manual rate commands in radians/second. Current firmware maps directly:
+	// swivel -> ID2, shoulder -> raw Bar ID3, elbow -> raw Lever ID4.
+	// Bar direction is inverted by Dashboard; no four-bar joint mixing here.
 	MotorCommand swivel = 3;
 	MotorCommand shoulder = 4;
 	MotorCommand elbow = 5;
+	// Separate AK45-36 forearm roll, ID7; not the differential wrist roll.
 	MotorCommand roll = 21;
 
 	reserved 6 to 9;
@@ -138,6 +160,9 @@ message ArmCommand {
 	reserved 13;
 	MotorCommand rotate = 14;
 	WristCommand wrist = 22;
+	// AK45-10 gripper ID8: signed output-shaft rate, zero to brake and hold.
+	// Open/close direction and endpoints are not calibrated; open/close/spin
+	// legacy booleans below are not executed by the current motor controller.
 	MotorCommand pinch = 15;
 
 	// Custom actions
